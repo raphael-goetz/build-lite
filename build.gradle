@@ -55,7 +55,10 @@ tasks.named("runServer") {
     // Configure the Minecraft version for our task.
     // This is the only required configuration besides applying the plugin.
     // Your plugin's jar (or shadowJar if present) will be used automatically.
-    it.minecraftVersion("1.21.11")
+    it.minecraftVersion("26.3")
+    // Minecraft 26.1 and newer need Java 25. The plugin itself stays on 21, so that the same jar
+    // still runs on 1.21.
+    it.javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 def targetJavaVersion = 21
 
@@ -67,6 +70,13 @@ detekt {
     buildUponDefaultConfig = false
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
     source.setFrom(files("src/main/kotlin"))
+}
+
+tasks.named("shadowJar") {
+    // Makes the migration tool available as `java -jar build-lite-VERSION-all.jar`.
+    manifest {
+        attributes("Main-Class": "de.raphaelgoetz.buildLite.migration.MigrationToolKt", "Enable-Native-Access": "ALL-UNNAMED")
+    }
 }
 
 tasks.named("build") {

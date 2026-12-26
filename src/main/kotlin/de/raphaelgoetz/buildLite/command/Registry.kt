@@ -6,6 +6,7 @@ import de.raphaelgoetz.buildLite.command.menu.registerPlayerMenuCommand
 import de.raphaelgoetz.buildLite.command.menu.registerWarpMenuCommand
 import de.raphaelgoetz.buildLite.command.menu.registerWorldMenuCommand
 import de.raphaelgoetz.buildLite.command.player.registerFlySpeedCommand
+import de.raphaelgoetz.buildLite.command.world.registerConvertWorldsCommand
 
 fun registerCommands() {
     registerBannerMenuCommand()
@@ -14,4 +15,5 @@ fun registerCommands() {
     registerWarpMenuCommand()
     registerWorldMenuCommand()
     registerFlySpeedCommand()
+    registerConvertWorldsCommand()
 }

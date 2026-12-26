@@ -5,8 +5,8 @@
 **A minimal build-management tool, managing worlds, events and players for an enjoyable building session.**
 
 [![Release](https://img.shields.io/github/v/release/raphael-goetz/build-lite?style=flat&color=4d7c0f&label=release)](https://github.com/raphael-goetz/build-lite/releases/latest)
-[![Paper](https://img.shields.io/badge/Paper-1.21.9+-65a30d?style=flat)](https://papermc.io)
-[![Java](https://img.shields.io/badge/Java-21-84cc16?style=flat&logo=openjdk&logoColor=white)](https://adoptium.net)
+[![Paper](https://img.shields.io/badge/Paper-1.21.9%20--%2026.3-65a30d?style=flat)](https://papermc.io)
+[![Java](https://img.shields.io/badge/Java-21%20%7C%2025-84cc16?style=flat&logo=openjdk&logoColor=white)](https://adoptium.net)
 [![Docs](https://img.shields.io/badge/docs-GitBook-365314?style=flat&logo=gitbook&logoColor=white)](https://build-lite.gitbook.io/build-lite/)
 
 <a href="https://github.com/raphael-goetz/build-lite/releases/latest"><img height="52" src="https://art.maximjsx.com/api/button?text=Download&icon=download&color=65a30d&height=52" alt="Download"></a>
@@ -39,12 +39,20 @@ Every world carries one of six states, set when it is created and changeable lat
 | `/banner` | `build-lite.command.menu.banner` | Banner editor |
 | `/fly <0-10>` | `build-lite.command.player.fly` | Fly speed |
 | `/buildtime` | `build-lite.buildtime.admin` | Build time per player: today, 7 days, 30 days, all time |
+| `/convertworlds` | `build-lite.command.world.convert` | Converts all worlds to the storage format of Minecraft 26.1 and newer |
 
 Entering a world needs `build-lite.world.enter.<group>.<name>`, with `*` for a whole group or every world. All permissions and commands are in the [docs](https://build-lite.gitbook.io/build-lite/permissions).
 
 ## Installation
 
-Needs a Paper server 1.21.9 or newer with Java 21.
+Needs a Paper server:
+
+| Minecraft | Java |
+|---|---|
+| 1.21.9 – 1.21.11 | 21 |
+| 26.1 – 26.3 | 25 |
+
+The same jar works on all of them. Coming from 1.21? Follow the [upgrade guide](docs/UPGRADE-26.3.md) first, since Minecraft 26.1 moved all worlds to a new place.
 
 1. Download `build-lite-VERSION-all.jar` from the [latest release](https://github.com/raphael-goetz/build-lite/releases/latest) into `plugins/`.
 2. Start the server once, then adjust `plugins/build-lite/config.yml`:
