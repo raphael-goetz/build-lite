@@ -46,6 +46,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           files: |
             build/libs/*.jar
+            scripts/migrate-worlds.*
           generate_release_notes: true
           make_latest: true
         env:

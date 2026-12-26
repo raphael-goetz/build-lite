@@ -29,7 +29,6 @@ import org.bukkit.World
 import org.bukkit.WorldCreator
 import org.bukkit.entity.Player
 import org.bukkit.event.world.WorldLoadEvent
-import org.bukkit.event.world.WorldUnloadEvent
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -46,8 +45,10 @@ object WorldLoader {
         creator.generator(generator.toGenerator())
 
         return try {
-            creator.createWorld()
-            true
+            val keepsSettings = worldLayout.prepareLoad(loadableWorld.uniqueId.toString())
+            val world = creator.createWorld()
+            if (!keepsSettings) world?.applyBuildSettings()
+            world != null
         } catch (ex: Exception) {
             Bukkit.getLogger()
                 .warning("Could not create/load world '${loadableWorld.uniqueId}': ${ex.message}")
@@ -138,12 +139,7 @@ object WorldLoader {
         record.deleteSqlPlayerLocation()
         record.deleteSqlWorld()
 
-        val folders = Bukkit.getWorldContainer().listFiles() ?: return
-
-        for (folder in folders) {
-            if (folder.name != record.uniqueId.toString()) continue
-            folder.deleteFilesInsideFolder()
-        }
+        worldLayout.foldersOf(record.uniqueId.toString()).forEach { it.deleteFilesInsideFolder() }
     }
 
     fun lazyExport(record: RecordWorld) {
@@ -152,13 +148,16 @@ object WorldLoader {
         if (world != null) {
             lazyUnload(world)
 
-            val listener = listen<WorldUnloadEvent> { event ->
-                if (event.world.name == record.uniqueId.toString()) {
-                    exportWorldFolder(record)
+            // Players are teleported out asynchronously, and the world can only be unloaded once
+            // they are gone. So give it a moment, and try again if that was still the case.
+            doLater(5) {
+                val remaining = Bukkit.getWorld(record.uniqueId.toString())
+                if (remaining != null && !Bukkit.unloadWorld(remaining, true)) {
+                    Bukkit.getLogger().warning("Could not export world '${record.uniqueId}': it is still in use.")
+                    return@doLater
                 }
+                exportWorldFolder(record)
             }
-
-            doLater(5) { listener.unregister() }
         } else {
             // World not loaded, export immediately
             exportWorldFolder(record)
@@ -184,62 +183,41 @@ private fun File.deleteFilesInsideFolder() {
     }
 }
 
-fun createTarGz(sourceDir: File, outputFile: File) {
+fun createTarGz(entries: List<ExportEntry>, metaJson: String, outputFile: File) {
     FileOutputStream(outputFile).use { fos ->
         GzipCompressorOutputStream(fos).use { gzos ->
             TarArchiveOutputStream(gzos).use { tarOut ->
                 tarOut.setLongFileMode(TarArchiveOutputStream.LONGFILE_GNU)
-                addFilesToTarGzSafe(sourceDir, sourceDir, tarOut)
+
+                val meta = metaJson.toByteArray()
+                tarOut.putArchiveEntry(TarArchiveEntry("meta.json").apply { size = meta.size.toLong() })
+                tarOut.write(meta)
+                tarOut.closeArchiveEntry()
+
+                for (entry in entries) {
+                    tarOut.putArchiveEntry(TarArchiveEntry(entry.file, entry.path))
+                    FileInputStream(entry.file).use { it.copyTo(tarOut) }
+                    tarOut.closeArchiveEntry()
+                }
             }
         }
-    }
-}
-
-fun addFilesToTarGzSafe(root: File, source: File, tarOut: TarArchiveOutputStream) {
-    if (source.isFile) {
-        // Skip session.lock and any other locked/system files
-        if (source.name.equals("session.lock", ignoreCase = true)) {
-            Bukkit.getLogger().info("Skipping locked file: ${source.absolutePath}")
-            return
-        }
-
-        if (source.name.equals(".isWorldFolder", ignoreCase = true)) {
-            Bukkit.getLogger().info("Skipping identifier file: ${source.absolutePath}")
-            return
-        }
-
-        val relativePath = source.relativeTo(root).path.replace("\\", "/")
-        val entry = TarArchiveEntry(source, relativePath)
-        tarOut.putArchiveEntry(entry)
-
-
-        try {
-            FileInputStream(source).use { fis ->
-                fis.copyTo(tarOut)
-            }
-
-        } catch (ex: IOException) {
-            Bukkit.getLogger().warning("Could not copy file: ${source.absolutePath}, ${ex.message}")
-        }
-
-        tarOut.closeArchiveEntry()
-    } else if (source.isDirectory) {
-        source.listFiles()?.forEach { addFilesToTarGzSafe(root, it, tarOut) }
     }
 }
 
 private fun exportWorldFolder(record: RecordWorld) {
-    val worldFolder = File(Bukkit.getWorldContainer(), record.uniqueId.toString())
-    if (!worldFolder.exists()) return
+    val entries = worldLayout.exportEntries(record.uniqueId.toString())
+    if (entries.isEmpty()) {
+        Bukkit.getLogger().warning("Could not export world '${record.uniqueId}': it has no files.")
+        return
+    }
 
-    // Ensure export folder exists
     val result = File(Bukkit.getPluginsFolder(), "build-lite/export/${record.uniqueId}.tar.gz")
     result.parentFile.mkdirs()
-    if (result.exists()) result.delete()
 
-    // Write meta.json into the world folder so it gets included in the zip
-    val metaFile = File(worldFolder, "meta.json")
-    metaFile.writeText(record.toMeta().toJson())
-
-    createTarGz(worldFolder, result)
+    try {
+        createTarGz(entries, record.toMeta().toJson(), result)
+    } catch (ex: IOException) {
+        result.delete()
+        Bukkit.getLogger().warning("Could not export world '${record.uniqueId}': ${ex.message}")
+    }
 }
